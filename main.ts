@@ -26,7 +26,7 @@ const FILE_MODE = 0o644;
 const DEFAULT_DIR = "/output";
 const OUTPUT_NAME = "entry.txt";
 
-function guardEntry(candidate: string): void {
+function checkShape(candidate: string): void {
   if (candidate.length === 0) {
     throw new Error("entry must not be empty");
   }
@@ -38,12 +38,21 @@ function guardEntry(candidate: string): void {
   }
 }
 
+function checkLimits(candidate: string): void {
+  if (candidate.length < 1) {
+    throw new Error("entry is too short: at least 1 character");
+  }
+  if (candidate.length > 50) {
+    throw new Error("entry is too long: at most 50 characters");
+  }
+}
+
 function destinationPath(): string {
   const directory = process.env.MAKEFUN_OUTPUT_DIR ?? DEFAULT_DIR;
   return join(directory, OUTPUT_NAME);
 }
 
-function persistEntry(target: string): void {
+function writeEntry(target: string): void {
   mkdirSync(dirname(target), { recursive: true });
 
   // The mode passed here only applies while the file is being
@@ -53,13 +62,17 @@ function persistEntry(target: string): void {
   chmodSync(target, FILE_MODE);
 }
 
-function confirmRoundTrip(target: string): void {
+function verifyContent(target: string): void {
   const roundTrip = readFileSync(target, "utf8");
   if (roundTrip !== ENTRY) {
     throw new Error(
       `read-back differs: wrote ${JSON.stringify(ENTRY)} but read ${JSON.stringify(roundTrip)}`,
     );
   }
+}
+
+function verifyLength(target: string): void {
+  const roundTrip = readFileSync(target, "utf8");
   if (roundTrip.length !== ENTRY.length) {
     throw new Error(
       `read-back length differs: expected ${ENTRY.length} characters, got ${roundTrip.length}`,
@@ -67,12 +80,18 @@ function confirmRoundTrip(target: string): void {
   }
 }
 
+function verifyRoundTrip(target: string): void {
+  verifyContent(target);
+  verifyLength(target);
+}
+
 function run(): void {
-  guardEntry(ENTRY);
+  checkShape(ENTRY);
+  checkLimits(ENTRY);
 
   const target = destinationPath();
-  persistEntry(target);
-  confirmRoundTrip(target);
+  writeEntry(target);
+  verifyRoundTrip(target);
 
   console.log(`entry (${ENTRY.length} characters) written to ${target}`);
 }
